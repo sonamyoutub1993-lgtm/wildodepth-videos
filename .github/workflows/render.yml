@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'index.html'
+      - 'Video.tsx'
       - 'voice.py'
 
 jobs:
@@ -25,16 +25,17 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
           pip install kokoro soundfile
 
-      - name: Install Three.js, Remotion & HyperFrames
+      - name: Install Remotion & Three.js
         run: |
           npm init -y
-          npm install three @types/three remotion @remotion/cli @remotion/three hyperframes
-          npx playwright install chromium --with-deps
+          npm install react react-dom three @types/three @react-three/fiber remotion @remotion/cli @remotion/three @remotion/media-utils
 
-      - name: Generate Voice & Render MP4
+      - name: Generate Voice & Render 3D MP4
         run: |
-          if [ -f voice.py ]; then python voice.py; fi
-          npx hyperframes render . -o wildodepth_video.mp4
+          python voice.py
+          mkdir -p public
+          cp voice.wav public/voice.wav
+          npx remotion render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader
 
       - name: Upload Finished Video
         uses: actions/upload-artifact@v4
