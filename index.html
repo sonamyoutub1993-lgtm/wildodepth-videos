@@ -3,68 +3,102 @@
 <head>
   <meta charset="utf-8" />
   <style>
-    body { margin: 0; overflow: hidden; background: #020b18; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #020b18; overflow: hidden; width: 1080px; height: 1920px; }
     canvas { display: block; width: 1080px; height: 1920px; }
   </style>
-  <script src="./node_modules/three/build/three.min.js"></script>
 </head>
-<body data-hf-duration="6" data-hf-fps="30" data-hf-width="1080" data-hf-height="1920">
-  <audio src="voice.wav" data-hf-audio></audio>
+<body>
+  <div id="root" data-composition data-width="1080" data-height="1920" data-fps="30" data-duration="7">
+    <audio src="voice.wav" data-hf-audio></audio>
+  </div>
+
+  <script src="./node_modules/three/build/three.min.js"></script>
   <script>
+    const root = document.getElementById('root');
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x020b18, 0.06);
+    scene.background = new THREE.Color(0x03132b);
+    scene.fog = new THREE.FogExp2(0x03132b, 0.045);
 
-    const camera = new THREE.PerspectiveCamera(60, 1080 / 1920, 0.1, 100);
-    camera.position.set(0, 0, 8);
+    const camera = new THREE.PerspectiveCamera(55, 1080 / 1920, 0.1, 100);
+    camera.position.set(0, 0.5, 9);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(1080, 1920);
-    document.body.appendChild(renderer.domElement);
-
-    const domeGeo = new THREE.SphereGeometry(1.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
-    const domeMat = new THREE.MeshStandardMaterial({
-      color: 0x00f2fe,
-      emissive: 0x0066ff,
-      emissiveIntensity: 0.8,
-      roughness: 0.2,
-      transparent: true,
-      opacity: 0.85
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true
     });
-    const jellyfish = new THREE.Mesh(domeGeo, domeMat);
+    renderer.setSize(1080, 1920);
+    root.appendChild(renderer.domElement);
+
+    // Bright Glowing 3D Jellyfish Group
+    const jellyfish = new THREE.Group();
     scene.add(jellyfish);
 
-    for (let i = 0; i < 8; i++) {
-      const angle = (i / 8) * Math.PI * 2;
-      const tGeo = new THREE.CylinderGeometry(0.04, 0.01, 3, 8);
-      const tMesh = new THREE.Mesh(tGeo, domeMat);
-      tMesh.position.set(Math.cos(angle) * 0.8, -1.5, Math.sin(angle) * 0.8);
+    const domeGeo = new THREE.SphereGeometry(1.8, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    const domeMat = new THREE.MeshPhongMaterial({
+      color: 0x00ffff,
+      emissive: 0x0088ff,
+      emissiveIntensity: 0.9,
+      shininess: 100,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide
+    });
+    const dome = new THREE.Mesh(domeGeo, domeMat);
+    jellyfish.add(dome);
+
+    // Inner Glowing Core
+    const coreGeo = new THREE.SphereGeometry(0.9, 24, 24);
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xff44cc });
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    core.position.y = 0.4;
+    jellyfish.add(core);
+
+    // 10 Flowing Tentacles
+    const tentacles = [];
+    const tentacleMat = new THREE.MeshBasicMaterial({ color: 0x33ffff });
+    for (let i = 0; i < 10; i++) {
+      const angle = (i / 10) * Math.PI * 2;
+      const tGeo = new THREE.CylinderGeometry(0.06, 0.015, 3.8, 10);
+      const tMesh = new THREE.Mesh(tGeo, tentacleMat);
+      tMesh.position.set(Math.cos(angle) * 1.1, -1.9, Math.sin(angle) * 1.1);
       jellyfish.add(tMesh);
+      tentacles.push({ mesh: tMesh, phase: i * 0.6 });
     }
 
+    // Floating Bioluminescent Particles
     const pGeo = new THREE.BufferGeometry();
-    const pCount = 400;
+    const pCount = 500;
     const pPos = new Float32Array(pCount * 3);
-    for (let i = 0; i < pCount * 3; i++) pPos[i] = (Math.random() - 0.5) * 20;
+    for (let i = 0; i < pCount * 3; i++) pPos[i] = (Math.random() - 0.5) * 22;
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({ color: 0x66ffff, size: 0.08 });
+    const pMat = new THREE.PointsMaterial({ color: 0x88ffff, size: 0.14 });
     const particles = new THREE.Points(pGeo, pMat);
     scene.add(particles);
 
-    const light = new THREE.PointLight(0x00ffff, 2, 20);
-    light.position.set(2, 4, 4);
-    scene.add(light);
-    scene.add(new THREE.AmbientLight(0x112244));
+    // Lights
+    const keyLight = new THREE.PointLight(0x00ffff, 3, 30);
+    keyLight.position.set(3, 5, 6);
+    scene.add(keyLight);
+    scene.add(new THREE.AmbientLight(0x224488, 1.5));
 
     function renderAtTime(t) {
-      const pulse = Math.sin(t * 3);
-      jellyfish.scale.set(1 + pulse * 0.12, 1 - pulse * 0.15, 1 + pulse * 0.12);
-      jellyfish.position.y = Math.sin(t * 1.5) * 0.8 + (t * 0.2 - 0.6);
-      jellyfish.rotation.y = t * 0.3;
-      particles.rotation.y = t * 0.05;
+      const pulse = Math.sin(t * 3.5);
+      jellyfish.scale.set(1 + pulse * 0.14, 1 - pulse * 0.16, 1 + pulse * 0.14);
+      jellyfish.position.y = Math.sin(t * 1.8) * 0.7 + (t * 0.25 - 0.5);
+      jellyfish.rotation.y = t * 0.4;
+      jellyfish.rotation.z = Math.sin(t * 1.2) * 0.12;
+
+      tentacles.forEach((item) => {
+        item.mesh.rotation.z = Math.sin(t * 3 + item.phase) * 0.18;
+      });
+
+      particles.rotation.y = t * 0.08;
+      particles.position.y = -t * 0.2;
       renderer.render(scene, camera);
     }
 
-    window.__hfSeek = (timeInSeconds) => renderAtTime(timeInSeconds);
+    window.__hfSeek = (t) => renderAtTime(t);
     renderAtTime(0);
   </script>
 </body>
