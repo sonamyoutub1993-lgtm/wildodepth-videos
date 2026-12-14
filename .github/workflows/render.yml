@@ -27,8 +27,8 @@ jobs:
       - name: Install Remotion & Three.js
         run: |
           npm init -y
-          npm install --no-audit --no-fund react@18.3.1 react-dom@18.3.1 three@0.169.0 @types/three@0.169.0 @react-three/fiber@8.17.10 remotion@4.0.242 @remotion/three@4.0.242
-          ls -la node_modules/.bin/remotion
+          npm install --no-audit --no-fund react@18.3.1 react-dom@18.3.1 three@0.169.0 @types/three@0.169.0 @react-three/fiber@8.17.10 remotion @remotion/three
+          ls -la node_modules/.bin
 
       - name: Generate Voice & Render 3D MP4
         run: |
