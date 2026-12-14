@@ -34,7 +34,7 @@ jobs:
       - name: Generate Voice & Render MP4
         run: |
           if [ -f voice.py ]; then python voice.py; fi
-          npx hyperframes render index.html -o wildodepth_video.mp4
+          npx hyperframes render . -o wildodepth_video.mp4
 
       - name: Upload Finished Video
         uses: actions/upload-artifact@v4
