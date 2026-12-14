@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: 'pip'
 
       - name: Install System Tools & Kokoro TTS
         run: |
@@ -33,8 +34,6 @@ jobs:
       - name: Generate Voice & Render 3D MP4
         run: |
           python voice.py
-          mkdir -p public
-          cp voice.wav public/voice.wav
           npx remotion render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader --concurrency=4
 
       - name: Upload Finished Video
@@ -42,3 +41,4 @@ jobs:
         with:
           name: wildodepth-mp4
           path: wildodepth_video.mp4
+          
