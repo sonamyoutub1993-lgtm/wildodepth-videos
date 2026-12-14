@@ -745,7 +745,7 @@ const Main: React.FC<Props> = (props) => {
   return (
     <AbsoluteFill style={{background: '#10221f'}}>
       <AbsoluteFill style={{filter: blur ? `blur(${blur}px)` : 'none'}}>
-        <ThreeCanvas width={width} height={height} shadows flat camera={{fov: 45, near: 0.1, far: 200, position: [0, 2, 6]}}>
+        <ThreeCanvas width={width} height={height} flat camera={{fov: 45, near: 0.1, far: 200, position: [0, 2, 6]}}>
           <Scene {...props} B={B} />
         </ThreeCanvas>
       </AbsoluteFill>
@@ -762,14 +762,14 @@ export const VideoRoot: React.FC = () => (
     component={Main}
     width={1080}
     height={1920}
-    fps={30}
-    durationInFrames={2700}
+    fps={25}
+    durationInFrames={2160}
     defaultProps={{words: [] as Word[], duration: 90, sfx: false}}
     calculateMetadata={async () => {
       const res = await fetch(staticFile('words.json'));
       if (!res.ok) throw new Error('public/words.json is missing: run voice.py first');
       const data = (await res.json()) as Props;
-      return {durationInFrames: Math.ceil(data.duration * 30), props: data};
+      return {durationInFrames: Math.ceil(data.duration * 24), props: data};
     }}
   />
 );
