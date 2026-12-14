@@ -35,7 +35,7 @@ jobs:
           python voice.py
           mkdir -p public
           cp voice.wav public/voice.wav
-          npx remotion render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader
+          npx remotion render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader --concurrency=4
 
       - name: Upload Finished Video
         uses: actions/upload-artifact@v4
