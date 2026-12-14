@@ -1,0 +1,45 @@
+name: Render 3D Video
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'index.html'
+      - 'voice.py'
+
+jobs:
+  build-video:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install System Tools & Kokoro TTS
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+          pip install kokoro-onnx soundfile
+          wget -q https://github.com
+          wget -q https://github.com
+
+      - name: Install Three.js, Remotion & HyperFrames
+        run: |
+          npm init -y
+          npm install three @types/three remotion @remotion/cli @remotion/three hyperframes
+          npx playwright install chromium --with-deps
+
+      - name: Generate Voice & Render MP4
+        run: |
+          if [ -f voice.py ]; then python voice.py; fi
+          npx hyperframes render index.html -o wildodepth_video.mp4
+
+      - name: Upload Finished Video
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildodepth-mp4
+          path: wildodepth_video.mp4
