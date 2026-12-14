@@ -20,20 +20,25 @@ jobs:
 
       - name: Install System Tools & Kokoro TTS
         run: |
+          set -e
           sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
           pip install --upgrade pip
           pip install kokoro soundfile numpy
 
       - name: Install Remotion & Three.js
         run: |
+          set -e
           npm init -y
-          npm install --no-audit --no-fund --legacy-peer-deps react@18.3.1 react-dom@18.3.1 three@0.169.0 @types/three@0.169.0 @react-three/fiber@8.17.10 remotion@4.0.242 @remotion/three@4.0.242
-          npx remotion --version
+          npm install --no-audit --no-fund --legacy-peer-deps react@18.3.1 react-dom@18.3.1 three@0.169.0 @types/three@0.169.0 @react-three/fiber@8.17.10 remotion @remotion/three
+          ls -la node_modules/remotion || true
+          ls -la node_modules/.bin || true
+          ./node_modules/.bin/remotion --version
 
       - name: Generate Voice & Render 3D MP4
         run: |
+          set -e
           python voice.py
-          npx remotion render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader --concurrency=2
+          ./node_modules/.bin/remotion render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader --concurrency=2
 
       - name: Upload Finished Video
         uses: actions/upload-artifact@v4
