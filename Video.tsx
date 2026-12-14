@@ -8,6 +8,8 @@ type Word = {w: string; s: number; e: number};
 type Props = {words: Word[]; duration: number; sfx: boolean};
 type V3 = [number, number, number];
 
+const FPS = 24;
+
 // ---------------------------------------------------------------- helpers
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
@@ -51,10 +53,12 @@ const beats = (words: Word[], duration: number) => {
 type Beats = ReturnType<typeof beats>;
 
 // ---------------------------------------------------------------- canvas textures
-const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
+const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, k = 0.5) => {
   const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  draw(c.getContext('2d') as CanvasRenderingContext2D);
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  g.scale(k, k);
+  draw(g);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -153,7 +157,7 @@ const drawCharacter = (g: CanvasRenderingContext2D, o: Look) => {
   if (f === 'scared' || f === 'dizzy') { g.beginPath(); g.moveTo(425, 195); g.quadraticCurveTo(455, 245, 425, 250); g.quadraticCurveTo(398, 245, 425, 195); g.fillStyle = '#8fd0ee'; g.fill(); ink(7); }
 
   // hats
-  g.save(); g.translate(300, 158); g.rotate(o.who === 'max' ? -0.09 : 0.07);
+  g.save(); g.translate(300, 140); g.rotate(o.who === 'max' ? -0.09 : 0.07);
   if (o.who === 'helper') {
     g.beginPath(); g.ellipse(0, 6, 142, 70, 0, Math.PI, Math.PI * 2); g.closePath(); g.fillStyle = '#d9533f'; g.fill(); ink(12);
     poly([[-140, 0], [-195, 34], [-132, 36]], '#d9533f', 10);
@@ -182,7 +186,7 @@ const drawCharacter = (g: CanvasRenderingContext2D, o: Look) => {
 };
 
 // ---------------------------------------------------------------- python geometry
-const SEG = 150, RAD = 14, N = 24;
+const SEG = 100, RAD = 10, N = 24;
 const radiusAt = (u: number) => {
   const pts = [[0, 0.015], [0.12, 0.09], [0.35, 0.19], [0.6, 0.21], [0.85, 0.15], [0.94, 0.115], [1, 0.12]];
   for (let i = 1; i < pts.length; i++) if (u <= pts[i][0]) return lerp(pts[i - 1][1], pts[i][1], (u - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]));
@@ -224,18 +228,18 @@ const makeSnake = () => {
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(idx);
-  const skin = new THREE.MeshStandardMaterial({map: scaleTexture(), roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide});
+  const skin = new THREE.MeshLambertMaterial({map: scaleTexture(), side: THREE.DoubleSide});
   const body = new THREE.Mesh(geo, skin);
-  body.castShadow = true; body.receiveShadow = true; body.frustumCulled = false;
+  body.frustumCulled = false;
 
   // head: overlapping rounded forms, +z is forward
   const head = new THREE.Group();
-  const olive = new THREE.MeshStandardMaterial({color: '#8a7436', roughness: 0.5});
-  const dark = new THREE.MeshStandardMaterial({color: '#1d1a12', roughness: 0.6});
-  const cream = new THREE.MeshStandardMaterial({color: '#e9d9a6', roughness: 0.6});
+  const olive = new THREE.MeshLambertMaterial({color: '#8a7436'});
+  const dark = new THREE.MeshLambertMaterial({color: '#1d1a12'});
+  const cream = new THREE.MeshLambertMaterial({color: '#e9d9a6'});
   const ball = (m: THREE.Material, s: V3, p: V3, parent: THREE.Object3D = head) => {
-    const o = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), m);
-    o.scale.set(...s); o.position.set(...p); o.castShadow = true; parent.add(o); return o;
+    const o = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), m);
+    o.scale.set(...s); o.position.set(...p); parent.add(o); return o;
   };
   ball(olive, [0.17, 0.11, 0.2], [0, 0.02, 0]);
   ball(olive, [0.12, 0.075, 0.2], [0, 0.025, 0.16]);
@@ -364,21 +368,20 @@ const buildWorld = () => {
     for (let i = 0; i < 380; i++) { g.fillStyle = `rgba(255,225,190,${0.02 + r() * 0.08})`; g.beginPath(); g.ellipse(r() * 1024, 150 + r() * 320, 20 + r() * 90, 5 + r() * 20, 0, 0, 7); g.fill(); }
   });
   const skyMat = new THREE.MeshBasicMaterial({map: skyTex, side: THREE.BackSide, fog: false});
-  add(new THREE.Mesh(new THREE.SphereGeometry(70, 32, 24), skyMat));
+  add(new THREE.Mesh(new THREE.SphereGeometry(70, 16, 12), skyMat));
 
   // terrain
   const soil = speckle('#7d6a42', ['#3e5227', '#a98d58', '#4a3a22', '#6d8a3a', '#c2a970'], 3);
   soil.repeat.set(14, 14);
-  const ground = new THREE.PlaneGeometry(70, 70, 140, 140);
+  const ground = new THREE.PlaneGeometry(70, 70, 64, 64);
   ground.rotateX(-Math.PI / 2);
   const gp = ground.attributes.position;
   for (let i = 0; i < gp.count; i++) gp.setY(i, groundY(gp.getX(i), gp.getZ(i)));
   ground.computeVertexNormals();
-  const floor = add(new THREE.Mesh(ground, lambert('#ffffff', soil)));
-  floor.receiveShadow = true;
+  add(new THREE.Mesh(ground, lambert('#ffffff', soil)));
   const ripple = speckle('#2f6a70', ['#9fd8d0', '#1c454f', '#d8b978'], 9, 256, 700);
   ripple.repeat.set(10, 1);
-  const water = add(new THREE.Mesh(new THREE.PlaneGeometry(70, 3.6), new THREE.MeshLambertMaterial({map: ripple, transparent: true, opacity: 0.88})));
+  const water = add(new THREE.Mesh(new THREE.PlaneGeometry(70, 3.6), new THREE.MeshBasicMaterial({map: ripple, color: '#9fbfc0'})));
   water.rotation.x = -Math.PI / 2; water.position.set(0, -0.12, -7);
 
   // far mountains
@@ -392,30 +395,31 @@ const buildWorld = () => {
   const trunkMat = lambert('#ffffff', bark);
   const leafMats = ['#2f6a2c', '#48883a', '#1f4f2e', '#6b9a35'].map((c) => new THREE.MeshLambertMaterial({color: c, flatShading: true}));
   const clumpGeo = new THREE.IcosahedronGeometry(1, 1);
-  const spots: number[][] = [[-3.6, -2.2], [3.8, -2.8], [-5.5, -5], [5.8, -4.6], [-2.4, -9.5], [2.8, -10.5], [-8, -10], [8, -11], [0.2, -14], [-5, -14], [6, -15], [-9, -2], [9.5, -1]];
+  const spots: number[][] = [[-3.6, -2.2], [3.8, -2.8], [-5.5, -5], [5.8, -4.6], [-2.4, -9.5], [2.8, -10.5], [-8, -10], [8, -11], [0.2, -14]];
+  const d = new THREE.Object3D();
+  const trunks = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 1.25, 1, 8), trunkMat, spots.length));
+  const roots = add(new THREE.InstancedMesh(new THREE.ConeGeometry(0.55, 1, 5), trunkMat, spots.length * 4));
+  const crowns = leafMats.map((m) => add(new THREE.InstancedMesh(clumpGeo, m, spots.length * 2)));
+  const put = (mesh: THREE.InstancedMesh, i: number, p: V3, sc: V3, ro: V3) => {
+    d.position.set(...p); d.scale.set(...sc); d.rotation.set(...ro); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); mesh.frustumCulled = false;
+  };
   spots.forEach(([x, z], n) => {
     const h = 7 + r() * 3, rad = 0.3 + r() * 0.25;
-    const trunk = add(new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.65, rad * 1.25, h, 10, 4), trunkMat));
-    trunk.position.set(x, h / 2 - 0.3, z); trunk.castShadow = n < 4;
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2 + r();
-      const root2 = add(new THREE.Mesh(new THREE.ConeGeometry(rad * 0.55, 1.7, 6), trunkMat));
-      root2.position.set(x + Math.cos(a) * rad * 1.5, 0.35, z + Math.sin(a) * rad * 1.5);
-      root2.rotation.set(Math.sin(a) * 0.65, 0, -Math.cos(a) * 0.65);
+    put(trunks, n, [x, h / 2 - 0.3, z], [rad, h, rad], [0, r() * 3, 0]);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + r();
+      put(roots, n * 4 + k, [x + Math.cos(a) * rad * 1.5, 0.35, z + Math.sin(a) * rad * 1.5], [rad, 1.7, rad], [Math.sin(a) * 0.65, 0, -Math.cos(a) * 0.65]);
     }
-    for (let k = 0; k < 9; k++) {
-      const c = add(new THREE.Mesh(clumpGeo, leafMats[Math.floor(r() * 4)]));
-      c.position.set(x + (r() - 0.5) * 4.2, h - 1.6 + r() * 2.2, z + (r() - 0.5) * 2.5);
-      c.scale.set(0.8 + r() * 0.8, 0.5 + r() * 0.4, 0.8 + r() * 0.6); c.rotation.set(r(), r(), r());
+    for (let k = 0; k < 8; k++) {
+      put(crowns[k % 4], n * 2 + Math.floor(k / 4), [x + (r() - 0.5) * 4.2, h - 1.6 + r() * 2.2, z + (r() - 0.5) * 2.5],
+        [0.9 + r() * 0.9, 0.55 + r() * 0.45, 0.9 + r() * 0.7], [r(), r(), r()]);
     }
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(x, h - 2, z + 0.4), new THREE.Vector3(x + 0.9, h - 4.3 - r(), z + 0.7), new THREE.Vector3(x + 1.9, h - 2.2, z + 0.4)]);
-    add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.035, 5), leafMats[2]));
   });
 
   // ferns, broad leaves and grass (instanced)
   const leafShape = new THREE.Shape();
   leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(0.24, 0.42, 0, 1); leafShape.quadraticCurveTo(-0.24, 0.42, 0, 0);
-  const leafGeo = new THREE.ShapeGeometry(leafShape, 8);
+  const leafGeo = new THREE.ShapeGeometry(leafShape, 4);
   const lp = leafGeo.attributes.position;
   for (let i = 0; i < lp.count; i++) lp.setZ(i, lp.getY(i) * lp.getY(i) * 0.45);
   leafGeo.computeVertexNormals();
@@ -435,41 +439,31 @@ const buildWorld = () => {
         inst.setMatrixAt(k++, dummy.matrix);
       }
     }
+    inst.frustumCulled = false;
     add(inst);
   };
-  scatter(70, 9, '#3f8a35', 1.0, 0.55);
-  scatter(36, 6, '#1f5b3a', 1.7, 0.35);
-  scatter(150, 5, '#8aa23c', 0.42, 0.2);
+  scatter(40, 7, '#3f8a35', 1.0, 0.55);
+  scatter(20, 5, '#1f5b3a', 1.7, 0.35);
+  scatter(70, 4, '#8aa23c', 0.42, 0.2);
 
   // small plants inside the clearing edge and rocks
   const rock = speckle('#77746a', ['#4a4a42', '#a5a294', '#59733a'], 8, 256, 900);
-  const rockGeo = new THREE.DodecahedronGeometry(1, 1);
-  for (let i = 0; i < 34; i++) {
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  const rocks = add(new THREE.InstancedMesh(rockGeo, lambert('#ffffff', rock), 22));
+  for (let i = 0; i < 22; i++) {
     const side = i % 2 ? 1 : -1;
-    const m = add(new THREE.Mesh(rockGeo, lambert('#ffffff', rock)));
-    const s = 0.08 + r() * (i < 8 ? 0.55 : 0.2);
-    m.position.set(side * (2.6 + r() * 4), s * 0.3, -4.5 + r() * 6); m.scale.set(s * 1.4, s, s); m.rotation.set(r(), r() * 3, r());
-    m.castShadow = i < 8; m.receiveShadow = true;
+    const sz = 0.08 + r() * (i < 8 ? 0.55 : 0.2);
+    put(rocks, i, [side * (2.6 + r() * 4), sz * 0.3, -4.5 + r() * 6], [sz * 1.4, sz, sz], [r(), r() * 3, r()]);
   }
 
-  // light shafts, mist, fireflies
+  // soft glow texture and a few fireflies
   const soft = (inner: string) => canvasTex(128, 128, (g) => {
     const gr = g.createRadialGradient(64, 64, 2, 64, 64, 62);
     gr.addColorStop(0, inner); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   });
   const glow = soft('rgba(255,255,255,1)');
-  const additive = (color: string, opacity: number) => new THREE.MeshBasicMaterial({map: glow, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide});
-  const shaftMat = additive('#ffd28a', 0.2);
-  [-3, -0.6, 2.4, 4.6].forEach((x, i) => {
-    const s = add(new THREE.Mesh(new THREE.PlaneGeometry(1.1 + i * 0.2, 13), shaftMat));
-    s.position.set(x, 4.2, -4.4 - i * 0.5); s.rotation.z = -0.42;
-  });
-  const mists = Array.from({length: 9}, (_, i) => {
-    const s = add(new THREE.Sprite(new THREE.SpriteMaterial({map: glow, color: '#cfe8da', transparent: true, opacity: 0.13, depthWrite: false})));
-    s.scale.set(6, 1.6, 1); s.position.set(-9 + i * 2.3, 0.45, -4.5 - (i % 3) * 1.8); return s;
-  });
-  const flies = Array.from({length: 46}, () => {
+  const flies = Array.from({length: 14}, () => {
     const s = add(new THREE.Sprite(new THREE.SpriteMaterial({map: glow, color: '#e8ff8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending})));
     s.userData.p = [(r() - 0.5) * 11, 0.3 + r() * 3.2, -5 + r() * 6, r() * 6.28];
     s.scale.setScalar(0.07); return s;
@@ -497,7 +491,7 @@ const buildWorld = () => {
   const texFor = (o: Look) => {
     const key = [o.who, o.face, o.arms, o.talk, o.step].join('|');
     let t = cache.get(key);
-    if (!t) { t = canvasTex(600, 900, (g) => drawCharacter(g, o)); cache.set(key, t); }
+    if (!t) { t = canvasTex(600, 900, (g) => drawCharacter(g, o), 0.7); cache.set(key, t); }
     return t;
   };
   const shadowTex = soft('rgba(0,0,0,0.75)');
@@ -510,6 +504,10 @@ const buildWorld = () => {
     blob.rotation.x = -Math.PI / 2; blob.position.y = 0.025; holder.add(blob);
     return {holder, mesh, mat, set: (o: Look) => { mat.map = texFor(o); }};
   };
+  const dark = new THREE.MeshBasicMaterial({map: shadowTex, transparent: true, depthWrite: false, opacity: 0.7});
+  const discGeo = new THREE.CircleGeometry(0.34, 10); discGeo.rotateX(-Math.PI / 2);
+  const discs = add(new THREE.InstancedMesh(discGeo, dark, 12));
+  discs.frustumCulled = false;
   const max = character({who: 'max', face: 'calm', arms: 'idle', talk: false, step: 0});
   const guide = character({who: 'guide', face: 'shout', arms: 'torch', talk: false, step: 0});
   const helper = character({who: 'helper', face: 'scared', arms: 'pull', talk: false, step: 0});
@@ -530,23 +528,23 @@ const buildWorld = () => {
   lens.rotation.x = Math.PI / 2; lens.position.z = 0.14; dropped.add(lens);
   dropped.position.set(0.75, 0.12, 1.4); dropped.rotation.set(0.1, -0.5, 0.35);
 
-  // lights
-  const hemi = add(new THREE.HemisphereLight('#bfe0ff', '#4a3a22', 1.4));
+  // lights: only two, no shadow maps
+  const hemi = add(new THREE.HemisphereLight('#bfe0ff', '#4a3a22', 1.6));
   const sun = add(new THREE.DirectionalLight('#ffd9a0', 2.6));
-  sun.position.set(-6, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, {left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 26});
-  sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
-  const rim = add(new THREE.DirectionalLight('#6fd8ff', 1.1)); rim.position.set(5, 4, -7);
-  const torch = add(new THREE.PointLight('#fff0b8', 0, 9, 1.4));
-  const beamGeo = new THREE.ConeGeometry(0.6, 3.6, 20, 1, true); beamGeo.translate(0, -1.8, 0); beamGeo.rotateX(-Math.PI / 2);
+  sun.position.set(-6, 9, 5);
+  const beamGeo = new THREE.ConeGeometry(0.6, 3.6, 10, 1, true); beamGeo.translate(0, -1.8, 0); beamGeo.rotateX(-Math.PI / 2);
   const beam = add(new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({color: '#fff2b0', transparent: true, opacity: 0.11, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide})));
 
   const update = (t: number, B: Beats, words: Word[]) => {
     const s = snakeAt(t, B);
     snake.update(s.pts, t, s.mouth);
+    for (let k = 0; k < 12; k++) {
+      const q = s.pts[k * 2];
+      put(discs, k, [q[0], 0.02, q[2]], q[1] > -0.2 ? [1, 1, 1] : [0, 0, 0], [0, 0, 0]);
+    }
+    discs.instanceMatrix.needsUpdate = true;
     car.visible = t >= B.size && t < B.branch;
     ripple.offset.x = t * 0.02;
-    mists.forEach((m, i) => { m.position.x = -9 + i * 2.3 + Math.sin(t * 0.18 + i) * 1.2; });
     flies.forEach((f) => {
       const [x, y, z, ph] = f.userData.p;
       f.position.set(x + Math.sin(t * 0.5 + ph) * 0.4, y + Math.sin(t * 0.9 + ph * 2) * 0.25, z);
@@ -559,7 +557,6 @@ const buildWorld = () => {
     sun.intensity = lerp(2.7, 1.5, night);
     sun.color.set('#ffd9a0').lerp(new THREE.Color('#9fc0ff'), night);
     skyMat.color.set('#ffffff').lerp(new THREE.Color('#546a9a'), night);
-    shaftMat.opacity = 0.22 * (1 - night * 0.75);
 
     // who says what (mouth flaps on dialogue)
     const spoken = words.find((w) => t >= w.s && t < w.e);
@@ -606,9 +603,7 @@ const buildWorld = () => {
     // torch light and beam
     const searching = t >= B.search && t < B.closer;
     const rescuing = t >= B.boots && t < B.guide;
-    torch.intensity = searching || rescuing ? 14 : night * 5;
     const from = rescuing ? new THREE.Vector3(guide.holder.position.x + 0.7, 1.25, 1.1) : new THREE.Vector3(x + 0.7, 1.25, z + 0.1);
-    torch.position.set(searching || rescuing ? from.x + 0.5 : 0.8, searching || rescuing ? 1.2 : 2.4, searching || rescuing ? from.z : 2.4);
     beam.visible = searching || rescuing;
     beam.position.copy(from);
     beam.lookAt(rescuing ? new THREE.Vector3(M[0], 0.9, M[2]) : new THREE.Vector3(1.6, 0.2, 0.2));
@@ -675,8 +670,8 @@ const Scene: React.FC<Props & {B: Beats}> = ({words, duration, B}) => {
   camera.position.set(pos[0] + Math.sin(t * 61) * decay, pos[1] + Math.sin(t * 47) * decay, pos[2]);
   camera.lookAt(look[0], look[1], look[2]);
   camera.updateMatrixWorld();
-  const fogColor = new THREE.Color('#8fae8c').lerp(new THREE.Color('#1d3350'), night);
-  scene.fog = new THREE.Fog(fogColor, 9, 46);
+  if (!scene.fog) scene.fog = new THREE.Fog('#8fae8c', 9, 46);
+  scene.fog.color.set('#8fae8c').lerp(new THREE.Color('#1d3350'), night);
   return <primitive object={world.root} />;
 };
 
@@ -707,14 +702,14 @@ const Overlay: React.FC<{t: number; B: Beats; words: Word[]}> = ({t, B, words}) 
   const flash = t > B.teeth && t < B.teeth + 0.18 ? 0.7 * (1 - (t - B.teeth) / 0.18) : 0;
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 48%, rgba(5,10,14,0.62) 100%)'}} />
-      {danger ? <AbsoluteFill style={{boxShadow: `inset 0 0 ${120 + beat * 160}px rgba(200,20,30,${0.18 + beat * 0.35})`}} /> : null}
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 48%, rgba(5,10,14,0.55) 100%)'}} />
+      {danger ? <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, rgba(200,20,30,0) 58%, rgba(200,20,30,${0.18 + beat * 0.35}) 100%)`}} /> : null}
       <AbsoluteFill style={{background: '#fff', opacity: flash}} />
       {t > B.size && t < B.branch ? <Card top="SIZE CHECK" big="≈ 6 m python" small="Longer than a family car" fill={(t - B.size) / 1.2} pop={t - B.size} /> : null}
       {t > B.tests && t < B.blur ? <Card top="BOA TEST • RATS" big="Blood pressure ½" small="Rat’s leg, in about 6 seconds" fill={(t - B.tests - 0.8) / 6} pop={t - B.tests} /> : null}
       {t > B.study && t < B.choice ? <Card top="BOA TEST • FAKE HEARTBEAT" big="20+ minutes" small="The squeeze kept going" fill={(t - B.study) / 5} pop={t - B.study} /> : null}
       {t > B.against && t < B.feel ? (
-        <svg width={1080} height={260} style={{position: 'absolute', top: 180}}>
+        <svg width={1080} height={260} style={{position: 'absolute', top: 1060}}>
           <polyline fill="none" stroke="#ff5560" strokeWidth={10} strokeLinejoin="round"
             points={Array.from({length: 181}, (_, i) => {
               const p = (((i * 6 + t * 420) % 360) / 360);
@@ -726,7 +721,7 @@ const Overlay: React.FC<{t: number; B: Beats; words: Word[]}> = ({t, B, words}) 
       {word ? (
         <div style={{position: 'absolute', top: thump ? 1390 : 1420, width: '100%', textAlign: 'center', fontFamily: FONT, fontWeight: 900,
           fontSize: thump ? 160 : text.length > 11 ? 92 : 118, color: thump ? '#ff5560' : '#fff',
-          WebkitTextStroke: '20px #111', paintOrder: 'stroke fill', textShadow: '0 12px 18px rgba(0,0,0,0.65)',
+          WebkitTextStroke: '20px #111', paintOrder: 'stroke fill', textShadow: '0 10px 0 rgba(0,0,0,0.55)',
           transform: `scale(${0.82 + 0.18 * ease(age / 0.1)})`}}>
           {text}
         </div>
@@ -741,14 +736,15 @@ const Main: React.FC<Props> = (props) => {
   const {fps, width, height} = useVideoConfig();
   const B = useMemo(() => beats(words, duration), [words, duration]);
   const t = frame / fps;
-  const blur = t > B.blur && t < B.froze + 0.8 ? Math.abs(Math.sin((t - B.blur) * 2.2)) * 7 : 0;
+  const dim = t > B.blur && t < B.froze + 0.8 ? Math.abs(Math.sin((t - B.blur) * 2.2)) * 0.55 : 0;
   return (
     <AbsoluteFill style={{background: '#10221f'}}>
-      <AbsoluteFill style={{filter: blur ? `blur(${blur}px)` : 'none'}}>
-        <ThreeCanvas width={width} height={height} flat camera={{fov: 45, near: 0.1, far: 200, position: [0, 2, 6]}}>
+      <AbsoluteFill>
+        <ThreeCanvas width={width} height={height} flat dpr={0.6} gl={{antialias: false, powerPreference: 'low-power'}} camera={{fov: 45, near: 0.1, far: 200, position: [0, 2, 6]}}>
           <Scene {...props} B={B} />
         </ThreeCanvas>
       </AbsoluteFill>
+      {dim ? <AbsoluteFill style={{background: '#05080c', opacity: dim}} /> : null}
       <Overlay t={t} B={B} words={words} />
       <Audio src={staticFile('voice.wav')} />
       {sfx ? <Audio src={staticFile('sfx.wav')} /> : null}
@@ -762,14 +758,14 @@ export const VideoRoot: React.FC = () => (
     component={Main}
     width={1080}
     height={1920}
-    fps={25}
-    durationInFrames={2160}
+    fps={FPS}
+    durationInFrames={90 * FPS}
     defaultProps={{words: [] as Word[], duration: 90, sfx: false}}
     calculateMetadata={async () => {
       const res = await fetch(staticFile('words.json'));
       if (!res.ok) throw new Error('public/words.json is missing: run voice.py first');
       const data = (await res.json()) as Props;
-      return {durationInFrames: Math.ceil(data.duration * 24), props: data};
+      return {durationInFrames: Math.ceil(data.duration * FPS), props: data};
     }}
   />
 );

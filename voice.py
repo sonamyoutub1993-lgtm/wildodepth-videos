@@ -10,6 +10,7 @@ import soundfile as sf
 from kokoro import KPipeline
 
 SR = 24000
+FPS = 24
 TEXT = (
     "Listen. Max knew the golden rule of danger: stay perfectly still. Tonight, it would fail him. "
     "He was searching a steamy Asian jungle for a giant snake. Then his torch found a reticulated python, "
@@ -154,7 +155,7 @@ def main():
     with open("public/words.json", "w", encoding="utf-8") as f:
         json.dump({"duration": duration, "sfx": True, "words": words}, f, ensure_ascii=False)
     print(f"DURATION_SECONDS={duration:.3f}")
-    print(f"FRAMES_AT_30FPS={int(np.ceil(duration * 30))}")
+    print(f"FRAMES_AT_{FPS}FPS={int(np.ceil(duration * FPS))}")
 
 
 if __name__ == "__main__":
