@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body { margin: 0; overflow: hidden; background: #020b18; }
+    canvas { display: block; width: 1080px; height: 1920px; }
+  </style>
+  <script src="./node_modules/three/build/three.min.js"></script>
+</head>
+<body data-hf-duration="6" data-hf-fps="30" data-hf-width="1080" data-hf-height="1920">
+  <audio src="voice.wav" data-hf-audio></audio>
+  <script>
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x020b18, 0.06);
+
+    const camera = new THREE.PerspectiveCamera(60, 1080 / 1920, 0.1, 100);
+    camera.position.set(0, 0, 8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(1080, 1920);
+    document.body.appendChild(renderer.domElement);
+
+    const domeGeo = new THREE.SphereGeometry(1.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+    const domeMat = new THREE.MeshStandardMaterial({
+      color: 0x00f2fe,
+      emissive: 0x0066ff,
+      emissiveIntensity: 0.8,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.85
+    });
+    const jellyfish = new THREE.Mesh(domeGeo, domeMat);
+    scene.add(jellyfish);
+
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const tGeo = new THREE.CylinderGeometry(0.04, 0.01, 3, 8);
+      const tMesh = new THREE.Mesh(tGeo, domeMat);
+      tMesh.position.set(Math.cos(angle) * 0.8, -1.5, Math.sin(angle) * 0.8);
+      jellyfish.add(tMesh);
+    }
+
+    const pGeo = new THREE.BufferGeometry();
+    const pCount = 400;
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount * 3; i++) pPos[i] = (Math.random() - 0.5) * 20;
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0x66ffff, size: 0.08 });
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    const light = new THREE.PointLight(0x00ffff, 2, 20);
+    light.position.set(2, 4, 4);
+    scene.add(light);
+    scene.add(new THREE.AmbientLight(0x112244));
+
+    function renderAtTime(t) {
+      const pulse = Math.sin(t * 3);
+      jellyfish.scale.set(1 + pulse * 0.12, 1 - pulse * 0.15, 1 + pulse * 0.12);
+      jellyfish.position.y = Math.sin(t * 1.5) * 0.8 + (t * 0.2 - 0.6);
+      jellyfish.rotation.y = t * 0.3;
+      particles.rotation.y = t * 0.05;
+      renderer.render(scene, camera);
+    }
+
+    window.__hfSeek = (timeInSeconds) => renderAtTime(timeInSeconds);
+    renderAtTime(0);
+  </script>
+</body>
+</html>
