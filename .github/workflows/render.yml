@@ -1,10 +1,8 @@
 name: Render 3D Video
+
 on:
   workflow_dispatch:
   push:
-    paths:
-      - 'Video.tsx'
-      - 'voice.py'
 
 jobs:
   build-video:
@@ -19,26 +17,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: 'pip'
 
       - name: Install System Tools & Kokoro TTS
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
-          pip install kokoro soundfile
+          pip install --upgrade pip
+          pip install kokoro soundfile numpy
 
       - name: Install Remotion & Three.js
         run: |
           npm init -y
-          npm install react@18.3.1 react-dom@18.3.1 three@0.169.0 @types/three@0.169.0 @react-three/fiber@8.17.10 remotion@4.0.242 @remotion/cli@4.0.242 @remotion/three@4.0.242 --legacy-peer-deps
+          npm install react@18.3.1 react-dom@18.3.1 three@0.169.0 @types/three@0.169.0 @react-three/fiber@8.17.10 remotion @remotion/three
 
       - name: Generate Voice & Render 3D MP4
         run: |
           python voice.py
-          npx remotion render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader --concurrency=4
+          npx remotion render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader --concurrency=3
 
       - name: Upload Finished Video
         uses: actions/upload-artifact@v4
         with:
           name: wildodepth-mp4
           path: wildodepth_video.mp4
-          
