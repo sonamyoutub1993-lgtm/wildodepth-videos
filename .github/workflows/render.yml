@@ -23,9 +23,8 @@ jobs:
       - name: Install System Tools & Kokoro TTS
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
-          pip install kokoro-onnx soundfile
-          wget -q https://github.com
-          wget -q https://github.com
+          pip install kokoro-onnx soundfile huggingface_hub
+          python -c "from huggingface_hub import hf_hub_download; hf_hub_download('onnx-community/Kokoro-82M-v1.0-ONNX', 'onnx/model.onnx', local_dir='.'); hf_hub_download('onnx-community/Kokoro-82M-v1.0-ONNX', 'voices/am_michael.bin', local_dir='.')"
 
       - name: Install Three.js, Remotion & HyperFrames
         run: |
