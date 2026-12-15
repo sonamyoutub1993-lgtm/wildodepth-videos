@@ -1,4 +1,5 @@
 import React from "react";
+import { Composition } from "remotion";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 
 export const Video: React.FC = () => {
@@ -226,5 +227,19 @@ export const Video: React.FC = () => {
         </div>
       </div>
     </AbsoluteFill>
+  );
+};
+export const VideoRoot: React.FC = () => {
+  return (
+    <>
+      <Composition
+        id="Wildodepth3D"
+        component={Video}
+        durationInFrames={120}
+        fps={24}
+        width={1080}
+        height={1920}
+      />
+    </>
   );
 };
