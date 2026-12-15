@@ -13,10 +13,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: 'pip'
 
       - name: Install System Tools & Kokoro TTS
         run: |
@@ -28,21 +30,15 @@ jobs:
         run: |
           npm init -y
           npm install --no-audit --no-fund --legacy-peer-deps react@18.3.1 react-dom@18.3.1 three@0.169.0 @types/three@0.169.0 @react-three/fiber@8.17.10 remotion@4.0.242 @remotion/three@4.0.242 @remotion/cli@4.0.242
-          find node_modules -maxdepth 3 -name "*remotion*"
 
       - name: Generate Voice & Render 3D MP4
         run: |
           python voice.py
-          CLI_PATH=$(find node_modules -path "*remotion*cli*" -type f \( -name "*.js" -o -name "*.mjs" \) | head -n 1)
-          if [ -z "$CLI_PATH" ]; then
-            CLI_PATH=$(find node_modules/remotion -type f \( -name "*cli*.js" -o -name "*bin*.mjs" -o -name "*bin*.js" \) | head -n 1)
-          fi
-          echo "Using CLI: $CLI_PATH"
-          node "$CLI_PATH" render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader --concurrency=1
+          npx remotion render index.ts Wildodepth3D wildodepth_video.mp4 --gl=swiftshader --concurrency=1 --frames=0-119
+          ls -lh wildodepth_video.mp4
 
       - name: Upload Finished Video
         uses: actions/upload-artifact@v4
         with:
           name: wildodepth-mp4
           path: wildodepth_video.mp4
-          
